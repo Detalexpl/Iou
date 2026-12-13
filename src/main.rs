@@ -1,4 +1,7 @@
+use reqwest::{Response, redirect::Policy};
+use std::time::Duration;
 use tokio::io::{self, AsyncBufReadExt, BufReader};
+static APP_USER_AGENT: &str = concat!(env!("CARGO_PKG_NAME"), "/", env!("CARGO_PKG_VERSION"),);
 #[tokio::main]
 async fn main() -> io::Result<()> {
     // getting url for testing only
@@ -10,15 +13,54 @@ async fn main() -> io::Result<()> {
 
     Ok(())
 }
+async fn get_response(query: &str) -> io::Result<Response> {
+    //creates client
+    #[cfg(debug_assertions)]
+    let client = reqwest::Client::builder()
+        .user_agent(APP_USER_AGENT)
+        .gzip(true)
+        .zstd(true)
+        .brotli(true)
+        .deflate(true)
+        .redirect(Policy::limited(20))
+        .connection_verbose(true)
+        .connect_timeout(Duration::from_secs(30))
+        .read_timeout(Duration::from_secs(120))
+        .timeout(Duration::from_secs(600))
+        .build()
+        .map_err(|e| io::Error::other(e))?;
+    #[cfg(not(debug_assertions))]
+    let client = reqwest::Client::builder()
+        .user_agent(APP_USER_AGENT)
+        .gzip(true)
+        .zstd(true)
+        .brotli(true)
+        .deflate(true)
+        .redirect(Policy::limited(20))
+        .connection_verbose(false)
+        .connect_timeout(Duration::from_secs(30))
+        .read_timeout(Duration::from_secs(120))
+        .timeout(Duration::from_secs(600))
+        .build()
+        .map_err(|e| io::Error::other(e))?;
 
-async fn get_raw_bytes(query: &str) -> io::Result<Vec<u8>> {
-    let bytes = reqwest::get(query)
+    let response = client
+        .get(query)
+        .send()
+        .await
+        .map_err(|e| io::Error::other(e))?;
+    Ok(response)
+}
+
+async fn get_raw_bytes(response: Response) -> io::Result<Vec<u8>> {
+    todo!();
+    /*let bytes = reqwest::get(query)
         .await
         .and_then(|r| r.error_for_status())
         .map_err(io::Error::other)?
         .bytes()
         .await
         .map_err(io::Error::other)?
-        .to_vec();
-    Ok(bytes)
+      .to_vec();
+    Ok(bytes)*/
 }
