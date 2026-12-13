@@ -1,3 +1,4 @@
+use image::ImageFormat;
 use reqwest::{Response, redirect::Policy};
 use std::time::Duration;
 use tokio::io::{self, AsyncBufReadExt, BufReader};
@@ -11,8 +12,19 @@ async fn main() -> io::Result<()> {
 
     reader.read_line(&mut query).await?;
 
+    //getting response from Server
+    let response = get_response(&query).await?;
+
+    //getting raw bytes from response
+    let bytes = get_raw_bytes(response).await?;
+
+    //verifing imige format
+    let format = get_encoding(&bytes).await?;
+    dbg!(format);
     Ok(())
 }
+
+//creates reqwest client and send get request to server under choosen URL
 async fn get_response(query: &str) -> io::Result<Response> {
     //creates client
     #[cfg(debug_assertions)]
@@ -43,24 +55,26 @@ async fn get_response(query: &str) -> io::Result<Response> {
         .timeout(Duration::from_secs(600))
         .build()
         .map_err(|e| io::Error::other(e))?;
-
-    let response = client
+    Ok(client
         .get(query)
         .send()
         .await
-        .map_err(|e| io::Error::other(e))?;
-    Ok(response)
+        .map_err(|e| io::Error::other(e))?)
 }
 
+// extracts response body as vector of bytes
 async fn get_raw_bytes(response: Response) -> io::Result<Vec<u8>> {
-    todo!();
-    /*let bytes = reqwest::get(query)
-        .await
-        .and_then(|r| r.error_for_status())
-        .map_err(io::Error::other)?
+    Ok(response
+        .error_for_status()
+        .map_err(|e| io::Error::other(e))?
         .bytes()
         .await
-        .map_err(io::Error::other)?
-      .to_vec();
-    Ok(bytes)*/
+        .map_err(|e| io::Error::other(e))?
+        .to_vec())
+}
+async fn get_encoding(bytes: &Vec<u8>) -> io::Result<ImageFormat> {
+    match image::guess_format(bytes) {
+        Ok(format) => return Ok(format),
+        Err(e) => return Err(io::Error::other(e)),
+    }
 }
