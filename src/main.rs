@@ -1,8 +1,42 @@
+use gpui::{
+    App, AppContext, Bounds, Context, Image, ImageFormat as ImageF, IntoElement, ParentElement,
+    QuitMode, Render, SharedString, Styled, TaskExt, Window, WindowBounds, WindowOptions, div, px,
+    rgb, size,
+};
+use gpui_platform::application;
 use image::ImageFormat;
 use reqwest::{Response, redirect::Policy};
+use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::{self, AsyncBufReadExt, BufReader};
 static APP_USER_AGENT: &str = concat!(env!("CARGO_PKG_NAME"), "/", env!("CARGO_PKG_VERSION"),);
+
+struct Img {
+    image: Arc<Image>,
+}
+
+impl Img {
+    fn build(bytes: Vec<u8>, format: ImageFormat) -> io::Result<Self> {
+        let format = match format {
+            ImageFormat::Png => Some(ImageF::Png),
+            ImageFormat::Jpeg => Some(ImageF::Jpeg),
+            ImageFormat::Gif => Some(ImageF::Gif),
+            ImageFormat::WebP => Some(ImageF::Webp),
+            ImageFormat::Bmp => Some(ImageF::Bmp),
+            ImageFormat::Tiff => Some(ImageF::Tiff),
+            ImageFormat::Ico => Some(ImageF::Ico),
+            _ => None,
+        };
+        if let Some(fm) = format {
+            return Ok(Self {
+                image: Arc::new(Image::from_bytes(fm, bytes)),
+            });
+        } else {
+            Err(io::Error::other("Unsuported Format!"))
+        }
+    }
+}
+
 #[tokio::main]
 async fn main() -> io::Result<()> {
     // getting url for testing only
